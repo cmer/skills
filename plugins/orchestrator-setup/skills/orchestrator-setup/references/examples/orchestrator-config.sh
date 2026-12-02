@@ -10,7 +10,8 @@
 #   2. Pick the database scheme that matches config/database.yml.
 #   3. List the orchestrators this project supports, in this canonical order
 #      (it is the precedence order if two tools' variables are ever set at
-#      once): conductor paseo superset superconductor orca t3code
+#      once; keep `worktree` last if enabled):
+#      conductor paseo superset superconductor orca t3code worktree
 #   4. Name the services at port offsets 0, 1, 2… of a 10-port block.
 
 # Project name: the port-allocation directory and the env-file database prefix.

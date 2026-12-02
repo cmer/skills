@@ -1,0 +1,134 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Usage: bin/orchestrator/prune-orphaned-dbs [--drop] [--only-test | --include-development]
+#
+# Lists idle Postgres databases belonging to deleted git worktrees for this
+# app. Runs in dry-run mode and targets test databases (<app>_test_*) only by
+# default. Pass --drop to delete them after an interactive confirmation prompt.
+# Pass --include-development to also include orphaned development databases,
+# which are listed separately and require a second, separate confirmation.
+#
+# Never touches:
+#   - main checkout databases (<app>_development, <app>_test, <app>_test-w)
+#   - databases with active connections in pg_stat_activity
+#   - databases belonging to any worktree still present in `git worktree list`
+#   - sibling apps named `<app>_test`
+
+require "optparse"
+
+drop = false
+only_test = false
+include_development = false
+OptionParser.new do |opts|
+  opts.banner = "Usage: bin/orchestrator/prune-orphaned-dbs [--drop] [--only-test | --include-development]"
+  opts.on("--drop", "Prompt for confirmation and drop listed orphaned databases") { drop = true }
+  opts.on("--only-test", "Limit pruning to test databases (<app>_test_*) (default)") { only_test = true }
+  opts.on("--include-development", "Also include orphaned development databases (listed and confirmed separately)") { include_development = true }
+  opts.on("-h", "--help", "Show this help") do
+    puts opts
+    exit 0
+  end
+end.parse!
+
+if only_test && include_development
+  abort "Cannot combine --only-test and --include-development."
+end
+
+ENV["RAILS_ENV"] ||= "development"
+unless %w[development test].include?(ENV["RAILS_ENV"])
+  abort "Refusing to prune databases in #{ENV['RAILS_ENV']} environment (development/test only)."
+end
+
+if ENV["DATABASE_URL"] && !ENV["DATABASE_URL"].empty?
+  abort "Refusing to prune databases while DATABASE_URL is set."
+end
+
+require_relative "../../config/boot"
+require_relative "../../config/environment"
+
+unless Rails.env.local?
+  abort "Refusing to prune databases in #{Rails.env} environment (development/test only)."
+end
+
+db_config = ActiveRecord::Base.configurations.configs_for(env_name: "test", include_hidden: true).find(&:database_tasks?)
+abort "Could not find a test database configuration." unless db_config
+
+app_name = ParallelTestDatabases.app_name_for
+live_workspaces = ParallelTestDatabases.live_workspaces_for
+orphans = ParallelTestDatabases.orphaned_databases(
+  db_config: db_config,
+  app_name: app_name,
+  live_workspaces: live_workspaces,
+  include_development: include_development
+)
+
+if orphans.empty?
+  scope = include_development ? "worktree" : "worktree test"
+  puts "No orphaned #{scope} databases found for '#{app_name}'."
+  exit 0
+end
+
+dev_orphans, test_orphans = orphans.partition do |name|
+  ParallelTestDatabases.development_database?(name, app_name: app_name)
+end
+
+unless test_orphans.empty?
+  puts "Found #{test_orphans.size} orphaned worktree test database(s) for '#{app_name}':"
+  test_orphans.each { |name| puts "  #{name}" }
+end
+
+unless dev_orphans.empty?
+  puts "" unless test_orphans.empty?
+  puts "Found #{dev_orphans.size} orphaned worktree development database(s) for '#{app_name}':"
+  puts "  (Warning: agents may rewrite tmp/WORKSPACE_NAME in live worktrees, so review carefully.)"
+  dev_orphans.each { |name| puts "  #{name}" }
+end
+
+unless drop
+  puts "\nDry run: no databases were dropped. Re-run with --drop to delete them after confirmation."
+  exit 0
+end
+
+dropped_any = false
+
+unless test_orphans.empty?
+  print "\nDrop #{test_orphans.size} orphaned test database(s)? Type 'yes' to confirm: "
+  $stdout.flush
+  answer = $stdin.gets&.strip
+
+  if answer == "yes"
+    dropped = ParallelTestDatabases.drop_databases(test_orphans, db_config: db_config)
+    dropped_any = true
+    puts "Dropped #{dropped.size} test database(s)."
+    skipped = test_orphans - dropped
+    unless skipped.empty?
+      warn "Skipped #{skipped.size} test database(s) that became active: #{skipped.join(', ')}"
+    end
+  else
+    puts "Skipped dropping test databases."
+  end
+end
+
+unless dev_orphans.empty?
+  print "\nDrop #{dev_orphans.size} orphaned development database(s)? Type 'yes' to confirm: "
+  $stdout.flush
+  answer = $stdin.gets&.strip
+
+  if answer == "yes"
+    dropped = ParallelTestDatabases.drop_databases(dev_orphans, db_config: db_config)
+    dropped_any = true
+    puts "Dropped #{dropped.size} development database(s)."
+    skipped = dev_orphans - dropped
+    unless skipped.empty?
+      warn "Skipped #{skipped.size} development database(s) that became active: #{skipped.join(', ')}"
+    end
+  else
+    puts "Skipped dropping development databases."
+  end
+end
+
+unless dropped_any
+  puts "Aborted. No databases were dropped."
+  exit 1
+end

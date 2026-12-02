@@ -26,7 +26,7 @@ Run the upgrade alone. Don't add an orchestrator in the same step: an unrelated 
 3. **Write the new files.**
    - `bin/orchestrator/config` from `references/examples/orchestrator-config.sh`, filled from the inventory.
    - `bin/orchestrator/setup` and `teardown`: start from the templates, then carry over every project step from the old files, in the same order relative to the managed calls. For example, steps that ran before port allocation go before `workspace_prepare_setup` only if they don't need the workspace name or the `.worktreeinclude` files.
-   - Delete the old managed-role files (`env`, `port`, `dev-port`, `worktree-include`), then run `orchestrator-install PROJECT_DIR`.
+   - Delete the old managed-role files (`env`, `port`, `dev-port`, `worktree-include`), plus any unstamped project adapter that the skill now ships (such as an older project-owned `adapters/worktree.sh`, which `orchestrator-install` refuses to overwrite), then run `orchestrator-install PROJECT_DIR`.
    - Legacy `bin/workspace-*` names: move to `bin/orchestrator/` and update every reference (orchestrator configs, `bin/dev`, `Procfile.dev`, docs, CI). The check finds either name.
 
 4. **Record after and compare.**

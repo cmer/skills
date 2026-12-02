@@ -24,10 +24,17 @@ drop_database() {
   fi
 }
 
-# Returns 1 when there is nothing to drop; exits when dropping is unsafe.
+# Returns 1 when there is nothing to drop; exits when dropping is unsafe
+# (including when DATABASE_NAME or DATABASE_URL is exported).
 if workspace_begin_teardown; then
   drop_database development
   drop_database test
+  if ! RAILS_ENV=test bin/rails db:test:cleanup_workers; then
+    echo "Warning: failed to drop leftover parallel test databases; continuing." >&2
+  fi
+  if ! RAILS_ENV=test bin/rails db:test:cleanup_legacy; then
+    echo "Warning: failed to drop legacy test databases; continuing." >&2
+  fi
   echo "Database teardown complete."
 fi
 
