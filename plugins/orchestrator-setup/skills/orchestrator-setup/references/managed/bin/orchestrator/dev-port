@@ -21,16 +21,33 @@ ORCHESTRATOR_DIR="$DIR"
 . "$DIR/env"
 
 discover_puma_port() {
-  ws="$(basename "$PWD")"
-  ps -Ao args= 2>/dev/null | awk -v ws="$ws" '
-    /^puma/ && $0 ~ "\\["ws"\\]" {
+  here="$(workspace_path)"
+  here="$( (cd "$here" 2>/dev/null && pwd -P) || printf '%s' "$here" )"
+  ws="$(basename "$here")"
+  ps -Ao pid=,args= 2>/dev/null | awk -v tag="[$ws]" '
+    $2 ~ /^puma/ && index($0, tag) > 0 {
       if (match($0, /tcp:[^:]*:[0-9]+/)) {
         p = substr($0, RSTART, RLENGTH)
         sub(/.*:/, "", p)
-        print p
-        exit
+        print $1, p
       }
-    }'
+    }' | while read -r pid port; do
+    if [ -L "/proc/$pid/cwd" ]; then
+      cwd="$(cd "/proc/$pid/cwd" 2>/dev/null && pwd -P || true)"
+    elif command -v lsof >/dev/null 2>&1; then
+      cwd="$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')"
+      if [ -n "$cwd" ]; then
+        cwd="$(cd "$cwd" 2>/dev/null && pwd -P || printf '%s' "$cwd")"
+      fi
+    else
+      echo "$port"
+      return 0
+    fi
+    if [ "$cwd" = "$here" ]; then
+      echo "$port"
+      return 0
+    fi
+  done
 }
 
 if tool_port="$(workspace_tool_port)"; then
@@ -41,8 +58,8 @@ elif workspace_needs_port_allocation; then
     echo "$allocated"
   else
     discovered="$(discover_puma_port)"
-    if [ -n "$discovered" ]; then
-      "$DIR/port" reserve "$discovered"
+    if [ -n "$discovered" ] && [ "$discovered" != "$ORCHESTRATOR_DEFAULT_PORT" ]; then
+      "$DIR/port" reserve "$discovered" 2>/dev/null || "$DIR/port" allocate
     else
       "$DIR/port" allocate
     fi

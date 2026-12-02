@@ -11,13 +11,18 @@
 #   2. tmp/WORKSPACE_NAME file      (persisted by bin/orchestrator/setup)
 #
 # When a workspace is active, databases are named:
-#   myapp_<workspace>_development
-#   myapp_<workspace>_test
+#   myapp_development_<workspace>
+#   myapp_test_<workspace>-w
 #
 # When no workspace is active (running outside an orchestrator), databases
 # use the shared names:
 #   myapp_development
-#   myapp_test
+#   myapp_test-w
+#
+# Test database names end with "-w" (a marker that `sanitize` can never
+# produce, because every non-[a-z0-9_] character becomes "_"), so parallel
+# worker databases ("<test_db>_<N>", e.g. "myapp_test_wt-w_0") can never
+# collide with another workspace's base test database.
 #
 # To adapt for your project:
 #   1. Replace "myapp" with your project name everywhere.
@@ -26,11 +31,12 @@
 #   4. Add or remove database entries (cable, queue, etc.) as needed.
 
 <%
+sanitize = ->(value) { value.to_s.gsub(/[^a-z0-9_]/i, "_").downcase }
 workspace_name_file = File.expand_path("tmp/WORKSPACE_NAME", ENV.fetch("PWD"))
 workspace_name = ENV["MYAPP_WORKSPACE_NAME"]
 workspace_name = File.read(workspace_name_file).strip if workspace_name.to_s.empty? && File.file?(workspace_name_file)
 workspace_name = nil if workspace_name&.empty?
-workspace = ["myapp", workspace_name].compact.join("_")
+worktree_suffix = workspace_name ? "_#{sanitize.call(workspace_name)}" : ""
 %>
 default: &default
   adapter: postgresql
@@ -46,11 +52,11 @@ dev: &dev
 
 development:
   <<: *dev
-  database: <%= workspace %>_development
+  database: <%= ENV.fetch("DATABASE_NAME") { "myapp_development#{worktree_suffix}" } %>
 
 test:
   <<: *dev
-  database: <%= workspace %>_test<%= ENV['TEST_ENV_NUMBER'] %>
+  database: <%= "myapp_test#{worktree_suffix}-w" %>
 
 production:
   <<: *default

@@ -300,6 +300,12 @@ workspace_begin_teardown() {
     return 1
   fi
 
+  if [ -n "${DATABASE_NAME:-}" ] || [ -n "${DATABASE_URL:-}" ]; then
+    echo "ERROR: DATABASE_NAME or DATABASE_URL is exported." >&2
+    echo "Refusing to drop databases when an explicit database override is set." >&2
+    exit 1
+  fi
+
   if [ "$ORCHESTRATOR_DATABASE_SCHEME" = worktree-folder ]; then
     if [ -d .git ]; then
       echo "ERROR: .git is a directory, so this appears to be the main checkout." >&2

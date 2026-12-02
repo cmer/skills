@@ -140,6 +140,15 @@ block_is_browser_safe() {
   [ "$candidate_start" -ne 10080 ]
 }
 
+block_avoids_default_port() {
+  candidate_start="$1"
+  candidate_end=$((candidate_start + 9))
+  case "${ORCHESTRATOR_DEFAULT_PORT:-}" in
+    *[!0-9]*|"") return 0 ;;
+  esac
+  [ "$candidate_start" -gt "$ORCHESTRATOR_DEFAULT_PORT" ] || [ "$candidate_end" -lt "$ORCHESTRATOR_DEFAULT_PORT" ]
+}
+
 case "$action" in
   get)
     read_port
@@ -167,7 +176,7 @@ case "$action" in
 
     port=10000
     while [ "$port" -le 59990 ]; do
-      if block_is_browser_safe "$port" && block_is_unallocated "$port" && port_is_available "$port"; then
+      if block_is_browser_safe "$port" && block_avoids_default_port "$port" && block_is_unallocated "$port" && port_is_available "$port"; then
         save_allocation "$port"
         write_labels "$port"
         echo "$port"
@@ -193,6 +202,10 @@ case "$action" in
     fi
     if ! block_is_browser_safe "$port"; then
       echo "Port block $port contains a browser-blocked port (ERR_UNSAFE_PORT)." >&2
+      exit 1
+    fi
+    if ! block_avoids_default_port "$port"; then
+      echo "Port block $port contains ORCHESTRATOR_DEFAULT_PORT ($ORCHESTRATOR_DEFAULT_PORT)." >&2
       exit 1
     fi
     if existing="$(read_port)"; then

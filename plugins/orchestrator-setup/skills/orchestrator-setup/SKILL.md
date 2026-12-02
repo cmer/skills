@@ -24,6 +24,7 @@ Each orchestrator's specification (env vars, config file and schema, port strate
 | **super.engineering** (formerly Superconductor) | `superconductor` | Project allocates | `references/orchestrators/superconductor.md` |
 | **Orca** | `orca` | Project allocates | `references/orchestrators/orca.md` |
 | **T3 Code** | `t3code` | Project allocates | `references/orchestrators/t3code.md` |
+| **Linked git worktrees (catch-all)** | `worktree` | Project allocates | `references/orchestrators/worktree.md` |
 
 `Superconductor` is the legacy name for super.engineering, not an unknown orchestrator.
 
@@ -136,7 +137,7 @@ tmp/WORKSPACE_NAME     # only for the env-file database scheme
 
 ### 5a. `bin/orchestrator/config` (project-owned)
 
-**Template**: `references/examples/orchestrator-config.sh`. Set `ORCHESTRATOR_PROJECT`, `ORCHESTRATOR_WORKSPACE_ENV`, `ORCHESTRATOR_DATABASE_SCHEME` (`env-file`, `worktree-folder`, or `none` for a project with no per-worktree database, from Phase 0), `ORCHESTRATOR_DEFAULT_PORT`, and `ORCHESTRATOR_PORT_LABELS` (services at offsets 0, 1, 2… matching `bin/dev`). Also set `ORCHESTRATOR_ADAPTERS`: the selected adapter ids, in the canonical order `conductor paseo superset superconductor orca t3code`. That order is the precedence if two tools' variables are ever set at once. A `fixed` database scheme becomes `env-file` in 6a.
+**Template**: `references/examples/orchestrator-config.sh`. Set `ORCHESTRATOR_PROJECT`, `ORCHESTRATOR_WORKSPACE_ENV`, `ORCHESTRATOR_DATABASE_SCHEME` (`env-file`, `worktree-folder`, or `none` for a project with no per-worktree database, from Phase 0), `ORCHESTRATOR_DEFAULT_PORT`, and `ORCHESTRATOR_PORT_LABELS` (services at offsets 0, 1, 2… matching `bin/dev`). Also set `ORCHESTRATOR_ADAPTERS`: the selected adapter ids, in the canonical order `conductor paseo superset superconductor orca t3code worktree` (always keep `worktree` last if enabled). That order is the precedence if two tools' variables are ever set at once. A `fixed` database scheme becomes `env-file` in 6a.
 
 On the *change* route, the only edit is usually `ORCHESTRATOR_ADAPTERS`.
 
@@ -160,21 +161,39 @@ Keep project-specific steps (JS installs, seeds, assets, extra cleanup) in these
 
 ## Phase 6 — Database, dev server, ports
 
-### 6a. `config/database.yml`
+### 6a. `config/database.yml` and parallel test databases
 
-Treat it as a decision, not a rewrite target. An existing per-worktree scheme (`worktree-folder` or `env-file`) is kept as is. All supported orchestrators create git worktrees, so folder derivation isolates them all without env bridging. Only a `fixed` file gets the env-file ERB from `references/examples/database.yml`:
+Treat `config/database.yml` as a decision, not a rewrite target. An existing per-worktree scheme (`worktree-folder` or `env-file`) is kept as is. All supported orchestrators create git worktrees, so folder derivation isolates them all without env bridging. Only a `fixed` file gets the env-file ERB from `references/examples/database.yml`:
 
 ```yaml
 <%
+sanitize = ->(value) { value.to_s.gsub(/[^a-z0-9_]/i, "_").downcase }
 workspace_name_file = File.expand_path("tmp/WORKSPACE_NAME", ENV.fetch("PWD"))
 workspace_name = ENV["MYAPP_WORKSPACE_NAME"]
 workspace_name = File.read(workspace_name_file).strip if workspace_name.to_s.empty? && File.file?(workspace_name_file)
 workspace_name = nil if workspace_name&.empty?
-workspace = ["myapp", workspace_name].compact.join("_")
+worktree_suffix = workspace_name ? "_#{sanitize.call(workspace_name)}" : ""
 %>
 ```
 
-That gives `myapp_<workspace>_development` in a workspace and `myapp_development` outside one. The env var name must equal `ORCHESTRATOR_WORKSPACE_ENV`. Readers in shell (`workspace_name`) use the same two sources in the same order, so shell and Rails never disagree.
+That gives `myapp_development_<workspace>` / `myapp_test_<workspace>-w` in a workspace and `myapp_development` / `myapp_test-w` outside one. The `-w` marker (which sanitization can never produce) guarantees parallel worker databases (`<test_db>_<N>`) never collide with another worktree's base test database. The env var name must equal `ORCHESTRATOR_WORKSPACE_ENV`. Readers in shell (`workspace_name`) use the same two sources in the same order, so shell and Rails never disagree.
+
+For Rails apps using `parallelize`, install the companion parallel test database helpers from `references/examples/`:
+
+- `lib/parallel_test_databases.rb` (`references/examples/parallel_test_databases.rb`)
+- `lib/tasks/test_databases.rake` (`references/examples/test_databases.rake`) — provides `db:test:cleanup_workers` and `db:test:cleanup_legacy` (called from `bin/orchestrator/teardown`)
+- `bin/orchestrator/prune-orphaned-dbs` (`references/examples/prune-orphaned-dbs`, `chmod 755`) — dry-run by default, test databases only (`--only-test`), with `--include-development` requiring a second confirmation
+- In `test/test_helper.rb`, wire `parallelize_teardown`:
+
+```ruby
+parallelize_teardown do |worker|
+  if worker
+    ParallelTestDatabases.drop_worker(worker)
+  else
+    ParallelTestDatabases.cleanup_after_workers
+  end
+end
+```
 
 ### 6b. `bin/dev` and `Procfile.dev` (project-owned)
 

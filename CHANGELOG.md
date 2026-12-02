@@ -2,6 +2,13 @@
 
 All notable changes to this marketplace are tracked here. Versions follow a date-based scheme: `YYYY.MM.DD`.
 
+## 2026.12.2
+
+- `orchestrator-setup`: hardened port allocation and discovery: `dev-port` no longer reserves `ORCHESTRATOR_DEFAULT_PORT` and matches Puma processes literally against the full checkout path (`cwd`), and `port reserve` exits 1 when a block would contain `ORCHESTRATOR_DEFAULT_PORT`.
+- `orchestrator-setup`: `workspace_begin_teardown` refuses to drop databases when `DATABASE_NAME` or `DATABASE_URL` is exported.
+- `orchestrator-setup`: added managed `worktree` catch-all adapter (`adapters/worktree.sh`) for linked git worktrees (T3 Code, `.claude/worktrees`, `git worktree add`) that keeps the main checkout on `ORCHESTRATOR_DEFAULT_PORT`.
+- `orchestrator-setup`: added `-w` test database marker, `ParallelTestDatabases` worker teardown and cleanup tasks (`db:test:cleanup_workers`, `db:test:cleanup_legacy`), and `prune-orphaned-dbs` example templates.
+
 ## 2026.11.4
 
 - `orchestrator-setup`: added T3 Code (`t3.json` actions, a 10-port block per worktree, `.worktreeinclude` copied by `bin/orchestrator/worktree-include` because T3 Code doesn't copy it).

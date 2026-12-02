@@ -15,7 +15,14 @@
 #   2. Change the Procfile name/path if different.
 #   3. Replace bundle with your dependency manager if not using Bundler.
 
+. bin/orchestrator/env
 PORT=$(bin/orchestrator/dev-port)
+# A worktree that allocates its own ports must never bind ORCHESTRATOR_DEFAULT_PORT
+# (e.g. if a stale reservation existed from before worktree isolation).
+if workspace_needs_port_allocation && [ "$PORT" = "$ORCHESTRATOR_DEFAULT_PORT" ]; then
+  bin/orchestrator/port release > /dev/null 2>&1 || true
+  PORT=$(bin/orchestrator/port allocate)
+fi
 export PORT
 
 VITE_PORT=$((PORT + 1))
