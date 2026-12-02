@@ -93,7 +93,12 @@ write_labels() {
 
 read_port() {
   [ -f "$allocation_file" ] || return 1
-  sed -n '1p' "$allocation_file"
+  existing_port="$(sed -n '1p' "$allocation_file")"
+  case "$existing_port" in
+    *[!0-9]*|"") return 1 ;;
+  esac
+  block_avoids_default_port "$existing_port" || return 1
+  printf '%s\n' "$existing_port"
 }
 
 save_allocation() {
@@ -166,6 +171,7 @@ case "$action" in
       echo "$port"
       exit
     fi
+    rm -f "$allocation_file"
 
     # Clean up stale allocations for removed worktrees
     for file in "$allocations_dir"/*; do
@@ -215,6 +221,12 @@ case "$action" in
     fi
 
     lock
+    if existing="$(read_port)"; then
+      write_labels "$existing"
+      echo "$existing"
+      exit
+    fi
+    rm -f "$allocation_file"
     if ! block_is_unallocated "$port"; then
       echo "Port block $port is already allocated to another workspace." >&2
       exit 1

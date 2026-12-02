@@ -40,7 +40,6 @@ discover_puma_port() {
         cwd="$(cd "$cwd" 2>/dev/null && pwd -P || printf '%s' "$cwd")"
       fi
     else
-      echo "$port"
       return 0
     fi
     if [ "$cwd" = "$here" ]; then

@@ -1,0 +1,150 @@
+#!/usr/bin/env sh
+#/ Usage: orchestrator-test
+#/
+#/ Self-contained sandbox regression test for the managed orchestrator scripts:
+#/   - worktree adapter (linked worktree vs main checkout vs --separate-git-dir)
+#/   - port reserve default-port guard and stale default-port reallocation
+#/   - dev-port Puma discovery (default-port skip, cwd check, literal tag match,
+#/     no fallback when neither /proc nor lsof is available)
+#/   - workspace_begin_teardown guard when DATABASE_NAME / DATABASE_URL is exported
+#/   - workspace_database_name naming (<project>_development_<ws> / <project>_test_<ws>-w)
+
+set -eu
+
+skill_dir="$(cd "$(dirname "$0")/.." && pwd)"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+fail() {
+  echo "FAIL: $*" >&2
+  exit 1
+}
+
+mkdir -p "$tmp/main/bin/orchestrator" "$tmp/home" "$tmp/stubs"
+cat > "$tmp/main/bin/orchestrator/config" <<'CFG'
+ORCHESTRATOR_PROJECT=testproj
+ORCHESTRATOR_WORKSPACE_ENV=TESTPROJ_WORKSPACE_NAME
+ORCHESTRATOR_DATABASE_SCHEME=env-file
+ORCHESTRATOR_ADAPTERS="conductor superconductor worktree"
+ORCHESTRATOR_DEFAULT_PORT=3000
+ORCHESTRATOR_PORT_LABELS="Rails,Vite"
+CFG
+
+sh "$skill_dir/scripts/orchestrator-install" "$tmp/main" >/dev/null
+git -C "$tmp/main" init -q -b main
+git -C "$tmp/main" add -A
+git -C "$tmp/main" -c user.email=t@e.com -c user.name=t commit -q -m init
+git -C "$tmp/main" worktree add -q "$tmp/wt.one" -b wt-one
+
+# 1. Main checkout stays on 3000 (even with T3CODE_THREAD_ID), linked worktree allocates
+p="$(HOME="$tmp/home" T3CODE_THREAD_ID=abc sh -c "cd '$tmp/main' && bin/orchestrator/dev-port")"
+[ "$p" = "3000" ] || fail "main checkout got $p (expected 3000)"
+
+# 2. Main checkout created with --separate-git-dir is NOT misclassified as a linked worktree
+git init -q -b main --separate-git-dir="$tmp/sep.git" "$tmp/sep-main"
+cp -R "$tmp/main/bin" "$tmp/sep-main/bin"
+p="$(HOME="$tmp/home" sh -c "cd '$tmp/sep-main' && bin/orchestrator/dev-port")"
+[ "$p" = "3000" ] || fail "--separate-git-dir main checkout got $p (expected 3000)"
+
+# 3. port reserve refuses blocks containing ORCHESTRATOR_DEFAULT_PORT (3000)
+if HOME="$tmp/home" sh -c "cd '$tmp/wt.one' && bin/orchestrator/port reserve 3000" 2>/dev/null; then
+  fail "port reserve 3000 should exit 1"
+fi
+if HOME="$tmp/home" sh -c "cd '$tmp/wt.one' && bin/orchestrator/port reserve 2991" 2>/dev/null; then
+  fail "port reserve 2991 should exit 1"
+fi
+p="$(HOME="$tmp/home" sh -c "cd '$tmp/wt.one' && bin/orchestrator/port reserve 2990")"
+[ "$p" = "2990" ] || fail "port reserve 2990 got $p (expected 2990)"
+HOME="$tmp/home" sh -c "cd '$tmp/wt.one' && bin/orchestrator/port release"
+
+# 4. Existing stale allocation containing ORCHESTRATOR_DEFAULT_PORT (e.g. 2999) is rejected by get and reallocated
+wt_real="$(cd "$tmp/wt.one" && pwd -P)"
+wt_id="$(printf '%s' "$wt_real" | cksum | awk '{print $1}')"
+alloc_dir="$tmp/home/.superset/port-allocations/testproj"
+mkdir -p "$alloc_dir"
+printf '2999\n%s\n' "$wt_real" > "$alloc_dir/$wt_id"
+if HOME="$tmp/home" sh -c "cd '$tmp/wt.one' && bin/orchestrator/port get" 2>/dev/null; then
+  fail "port get should reject stale allocation 2999 covering 3000"
+fi
+p="$(HOME="$tmp/home" sh -c "cd '$tmp/wt.one' && bin/orchestrator/port allocate")"
+[ "$p" = "10000" ] || fail "port allocate should reallocate stale 2999 to 10000, got $p"
+HOME="$tmp/home" sh -c "cd '$tmp/wt.one' && bin/orchestrator/port release"
+
+# 5. dev-port ignores Puma on 3000 even if cwd matches
+cat > "$tmp/stubs/ps" <<'STUB'
+#!/bin/sh
+echo "99999 puma 6.5.0 (tcp://0.0.0.0:3000) [wt.one]"
+STUB
+cat > "$tmp/stubs/lsof" <<STUB
+#!/bin/sh
+if [ "\$1" = "-a" ]; then
+  printf 'p99999\nn%s\n' "$wt_real"
+  exit 0
+fi
+exit 1
+STUB
+chmod +x "$tmp/stubs/ps" "$tmp/stubs/lsof"
+p="$(HOME="$tmp/home" PATH="$tmp/stubs:$PATH" sh -c "cd '$tmp/wt.one' && bin/orchestrator/dev-port")"
+[ "$p" = "10000" ] || fail "dev-port with Puma on 3000 got $p (expected 10000)"
+HOME="$tmp/home" sh -c "cd '$tmp/wt.one' && bin/orchestrator/port release"
+
+# 6. dev-port ignores Puma in another directory and regex-similar basenames
+cat > "$tmp/stubs/ps" <<'STUB'
+#!/bin/sh
+echo "88888 puma 6.5.0 (tcp://0.0.0.0:10050) [wtXone]"
+echo "77777 puma 6.5.0 (tcp://0.0.0.0:10060) [wt.one]"
+STUB
+cat > "$tmp/stubs/lsof" <<'STUB'
+#!/bin/sh
+if [ "$1" = "-a" ]; then
+  printf 'p77777\nn/some/other/wt.one\n'
+  exit 0
+fi
+exit 1
+STUB
+p="$(HOME="$tmp/home" PATH="$tmp/stubs:$PATH" sh -c "cd '$tmp/wt.one' && bin/orchestrator/dev-port")"
+[ "$p" = "10000" ] || fail "dev-port should ignore other-dir Puma, got $p"
+HOME="$tmp/home" sh -c "cd '$tmp/wt.one' && bin/orchestrator/port release"
+
+# 7. dev-port reserves matching-cwd Puma on 10060
+cat > "$tmp/stubs/lsof" <<STUB
+#!/bin/sh
+if [ "\$1" = "-a" ]; then
+  printf 'p77777\nn%s\n' "$wt_real"
+  exit 0
+fi
+exit 1
+STUB
+p="$(HOME="$tmp/home" PATH="$tmp/stubs:$PATH" sh -c "cd '$tmp/wt.one' && bin/orchestrator/dev-port")"
+[ "$p" = "10060" ] || fail "dev-port should reserve matching-cwd Puma 10060, got $p"
+HOME="$tmp/home" sh -c "cd '$tmp/wt.one' && bin/orchestrator/port release"
+
+# 8. dev-port does NOT fall back to basename-only match when neither /proc nor lsof is available
+no_lsof_bin="$tmp/no-lsof-bin"
+mkdir -p "$no_lsof_bin"
+for tool in sh awk sed basename dirname cat rm mv mkdir cksum tr git; do
+  tpath="$(command -v "$tool" 2>/dev/null || true)"
+  [ -n "$tpath" ] && ln -sf "$tpath" "$no_lsof_bin/$tool"
+done
+ln -sf "$tmp/stubs/ps" "$no_lsof_bin/ps"
+p="$(HOME="$tmp/home" PATH="$no_lsof_bin" sh -c "cd '$tmp/wt.one' && bin/orchestrator/dev-port")"
+[ "$p" = "10000" ] || fail "dev-port without lsof/proc should allocate 10000, got $p"
+HOME="$tmp/home" sh -c "cd '$tmp/wt.one' && bin/orchestrator/port release"
+
+# 9. workspace_begin_teardown refuses DATABASE_NAME and DATABASE_URL
+if DATABASE_NAME=shared_db sh -c "cd '$tmp/wt.one' && . bin/orchestrator/env && workspace_begin_teardown" 2>/dev/null; then
+  fail "workspace_begin_teardown should exit 1 with DATABASE_NAME"
+fi
+if DATABASE_URL=postgres://localhost/shared_db sh -c "cd '$tmp/wt.one' && . bin/orchestrator/env && workspace_begin_teardown" 2>/dev/null; then
+  fail "workspace_begin_teardown should exit 1 with DATABASE_URL"
+fi
+
+# 10. workspace_database_name produces <project>_development_<ws> and <project>_test_<ws>-w
+dev_db="$(TESTPROJ_WORKSPACE_NAME=Feat-1 sh -c "cd '$tmp/wt.one' && . bin/orchestrator/env && workspace_database_name development")"
+test_db="$(TESTPROJ_WORKSPACE_NAME=Feat-1 sh -c "cd '$tmp/wt.one' && . bin/orchestrator/env && workspace_database_name test")"
+main_test_db="$(sh -c "cd '$tmp/main' && . bin/orchestrator/env && workspace_database_name test")"
+[ "$dev_db" = "testproj_development_feat_1" ] || fail "unexpected dev_db: $dev_db"
+[ "$test_db" = "testproj_test_feat_1-w" ] || fail "unexpected test_db: $test_db"
+[ "$main_test_db" = "testproj_test-w" ] || fail "unexpected main_test_db: $main_test_db"
+
+echo "All orchestrator-test checks passed."

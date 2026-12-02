@@ -231,7 +231,9 @@ workspace_main_checkout_path() {
 }
 
 # --- Database naming (env-file scheme) --------------------------------------
-# Pattern: <project>_<workspace>_<environment>, or <project>_<environment>.
+# Pattern: <project>_<environment>_<workspace> (with a -w marker on test:
+# <project>_test_<workspace>-w), or <project>_<environment> (-w on test) in
+# the main checkout. Workspace names are sanitized to lowercase [a-z0-9_].
 # With the worktree-folder scheme, ask Rails/database.yml instead.
 
 workspace_database_prefix() {
@@ -244,7 +246,16 @@ workspace_database_prefix() {
 
 workspace_database_name() {
   environment="${1:?Usage: workspace_database_name ENVIRONMENT}"
-  printf '%s_%s\n' "$(workspace_database_prefix)" "$environment"
+  suffix=""
+  if name="$(workspace_name 2>/dev/null)"; then
+    sanitized="$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9_]/_/g')"
+    suffix="_$sanitized"
+  fi
+  if [ "$environment" = test ]; then
+    printf '%s_test%s-w\n' "$ORCHESTRATOR_PROJECT" "$suffix"
+  else
+    printf '%s_%s%s\n' "$ORCHESTRATOR_PROJECT" "$environment" "$suffix"
+  fi
 }
 
 # --- Persistence ------------------------------------------------------------

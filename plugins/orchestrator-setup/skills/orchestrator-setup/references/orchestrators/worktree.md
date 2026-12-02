@@ -14,7 +14,7 @@ Git writes `.git` as a **file** in a linked worktree and as a **directory** in t
 
 ## Environment variables
 
-None. Detection checks that no other enabled adapter is active and that `.git` at the checkout root is a regular file (`[ -f "$ORCHESTRATOR_DIR/../../.git" ]`).
+None. Detection checks that no other enabled adapter is active and that the checkout is a linked git worktree (`git rev-parse --git-dir` and `git rev-parse --git-common-dir` resolve to different directories, falling back to `[ -f "$ORCHESTRATOR_DIR/../../.git" ]` only when `git` is unavailable). This avoids misclassifying a main checkout created with `--separate-git-dir`.
 
 ## Config file
 

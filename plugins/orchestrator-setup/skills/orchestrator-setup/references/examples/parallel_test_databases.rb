@@ -279,10 +279,14 @@ module ParallelTestDatabases
   # worktree (from `tmp/WORKSPACE_NAME`, the worktree folder basename, and
   # the project workspace env var).
   #
+  # Replace `MYAPP_WORKSPACE_NAME` with your project's `ORCHESTRATOR_WORKSPACE_ENV`
+  # (matching `config/database.yml` and `bin/orchestrator/config`), or pass
+  # `workspace_env:` explicitly.
+  #
   # @param repo_root [Pathname, String] checkout path
   # @param workspace_env [String] env var holding the current workspace name
   # @return [Set<String>]
-  def live_workspaces_for(repo_root: Rails.root, workspace_env: "APP_WORKSPACE_NAME")
+  def live_workspaces_for(repo_root: Rails.root, workspace_env: "MYAPP_WORKSPACE_NAME")
     workspaces = Set.new
     if ENV[workspace_env].present?
       workspaces << sanitize_identifier(ENV[workspace_env])

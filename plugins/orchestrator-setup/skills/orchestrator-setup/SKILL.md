@@ -176,11 +176,11 @@ worktree_suffix = workspace_name ? "_#{sanitize.call(workspace_name)}" : ""
 %>
 ```
 
-That gives `myapp_development_<workspace>` / `myapp_test_<workspace>-w` in a workspace and `myapp_development` / `myapp_test-w` outside one. The `-w` marker (which sanitization can never produce) guarantees parallel worker databases (`<test_db>_<N>`) never collide with another worktree's base test database. The env var name must equal `ORCHESTRATOR_WORKSPACE_ENV`. Readers in shell (`workspace_name`) use the same two sources in the same order, so shell and Rails never disagree.
+That gives `myapp_development_<workspace>` / `myapp_test_<workspace>-w` in a workspace and `myapp_development` / `myapp_test-w` outside one. The `-w` marker (which sanitization can never produce) guarantees parallel worker databases (`<test_db>_<N>`) never collide with another worktree's base test database. Note that `references/examples/database.yml` drops `<%= ENV['TEST_ENV_NUMBER'] %>` in favor of Rails's built-in `parallelize` (`-w_<N>`); projects using the `parallel_tests` gem must keep `<%= ENV['TEST_ENV_NUMBER'] %>` on the test database line. The env var name must equal `ORCHESTRATOR_WORKSPACE_ENV`. Readers in shell (`workspace_name`) use the same two sources in the same order, so shell and Rails never disagree.
 
 For Rails apps using `parallelize`, install the companion parallel test database helpers from `references/examples/`:
 
-- `lib/parallel_test_databases.rb` (`references/examples/parallel_test_databases.rb`)
+- `lib/parallel_test_databases.rb` (`references/examples/parallel_test_databases.rb`) — update `live_workspaces_for`'s `workspace_env:` default (`MYAPP_WORKSPACE_NAME`) to match `ORCHESTRATOR_WORKSPACE_ENV`
 - `lib/tasks/test_databases.rake` (`references/examples/test_databases.rake`) — provides `db:test:cleanup_workers` and `db:test:cleanup_legacy` (called from `bin/orchestrator/teardown`)
 - `bin/orchestrator/prune-orphaned-dbs` (`references/examples/prune-orphaned-dbs`, `chmod 755`) — dry-run by default, test databases only (`--only-test`), with `--include-development` requiring a second confirmation
 - In `test/test_helper.rb`, wire `parallelize_teardown`:
@@ -218,7 +218,7 @@ Update `CLAUDE.md` and/or `AGENTS.md` (create a section in `CLAUDE.md` if neithe
 
 1. Syntax: `sh -n` on every file in `bin/orchestrator/` and `bin/orchestrator/adapters/`. Parse each orchestrator config as JSON, YAML or TOML. Render `config/database.yml` with `ruby -rerb -e "ERB.new(File.read('config/database.yml')).result"`.
 2. **The check**: record after, then compare against the before recording, with `--allow` for each orchestrator added or removed and `--accept` only for the files the upgrade guide names. It must print `No unexpected changes.`
-3. On a fresh setup (no before recording), record once and read the rows for each selected orchestrator: setup creates `<project>_<workspace>_*` (or folder-derived) databases, `dev-port` returns the tool port or an allocated block, teardown drops what setup created, and the main-checkout rows keep the shared databases.
+3. On a fresh setup (no before recording), record once and read the rows for each selected orchestrator: setup creates `<app>_development_<workspace>` / `<app>_test_<workspace>-w` (or folder-derived) databases, `dev-port` returns the tool port or an allocated block, teardown drops what setup created, and the main-checkout rows keep the shared databases.
 
 ## Checklist
 
