@@ -1,0 +1,4 @@
+interface:
+  display_name: "Test Suite"
+  short_description: "Audit or optimize Rails, RSpec and Minitest suites"
+  default_prompt: "$test-suite"

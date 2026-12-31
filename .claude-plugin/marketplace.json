@@ -6,7 +6,7 @@
   },
   "metadata": {
     "description": "Public, open-source agent skills for Claude Code, Codex, Antigravity and other agents, maintained by Carl Mercier.",
-    "version": "1.0.10"
+    "version": "1.0.13"
   },
   "plugins": [
     {
@@ -44,6 +44,18 @@
       "homepage": "https://github.com/cmer",
       "category": "devops",
       "tags": ["github", "repository", "dependabot", "devops"]
+    },
+    {
+      "name": "test-suite",
+      "source": "./plugins/test-suite",
+      "description": "Audit and optimize Rails, RSpec and Minitest suites while preserving fault detection.",
+      "author": {
+        "name": "Carl Mercier",
+        "email": "foss@carlmercier.com"
+      },
+      "homepage": "https://github.com/cmer",
+      "category": "devops",
+      "tags": ["ruby", "rails", "rspec", "minitest", "testing", "ci"]
     }
   ]
 }

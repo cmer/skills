@@ -6,7 +6,7 @@ Contact: [foss@carlmercier.com](mailto:foss@carlmercier.com)
 
 ## Installation
 
-The plugins are `design-system`, `orchestrator-setup` and `github`.
+The plugins are `design-system`, `orchestrator-setup`, `github` and `test-suite`.
 
 ### Claude Code
 
@@ -43,6 +43,7 @@ npx skills add cmer/skills
 - [**Design System**](#design-system) — Scaffold a shadcn-backed React + Tailwind v4 design-system reference page and agent guardrails.
 - [**Orchestrator Setup**](#orchestrator-setup) — Configure Rails projects for agent orchestrators with isolated worktrees, databases, ports, and lifecycle hooks.
 - [**GitHub Repository Configuration**](#github-repository-configuration) — Apply standard merge, Dependabot, and Actions settings to a repository.
+- [**Test Suite**](#test-suite) — Audit and optimize Rails, RSpec and Minitest suites.
 
 ### Design System
 
@@ -65,6 +66,21 @@ Orchestrator support is one adapter file per tool, installed verbatim; project s
 Configures a GitHub repository for squash-only merging, automatic merged-branch deletion, Dependabot alerts and security updates, and read-only default GitHub Actions token permissions. It intentionally leaves branch protection and rulesets unchanged.
 
 It only runs when you ask for it: `/github:configure-repo` in Claude Code, `/configure-repo` in Antigravity, or pick `configure-repo` from `/skills` in Codex. Add `--dry-run` to see the changes without applying them.
+
+### Test Suite
+
+`test-suite`
+
+Find slow tests, repeated setup, weak assertions and CI bottlenecks. Run the command without arguments for guided choices. Audit mode leaves project files unchanged. Optimize mode makes changes and verifies the results.
+
+```
+/plugin install test-suite@cmer-skills
+/test-suite:test-suite
+/test-suite:test-suite audit
+/test-suite:test-suite optimize 50%
+```
+
+The [skill directory](plugins/test-suite/skills/test-suite) also works as a standalone project skill. Copy it into `.claude/skills/` or `.agents/skills/`. The bundled analysis scripts use Ruby's standard library.
 
 ## License
 

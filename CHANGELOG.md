@@ -4,6 +4,7 @@ All notable changes to this marketplace are tracked here. Versions follow a date
 
 ## 2026.12.31
 
+- Added `test-suite` for guided Rails, RSpec and Minitest audits, including retry clock checks and coverage tradeoffs.
 - All plugins now support Codex and Antigravity as well as Claude Code. Each has a portable `plugin.json` next to `.claude-plugin/plugin.json`.
 - `github`: the `configure-repo` script moved into the skill folder, and the skill no longer depends on Claude Code variables. Codex also runs it only when asked.
 - `design-system`: questions no longer name a Claude Code tool.
