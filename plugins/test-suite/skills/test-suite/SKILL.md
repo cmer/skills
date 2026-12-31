@@ -69,6 +69,8 @@ For duplicates, reliability, low-value tests or proposed removals, apply [the te
 
 Use [optimization choices](references/optimization.md). Estimate elapsed savings by replaying dependencies. For baseline B and requested reduction r, budget B × (1 − r). Zero the targeted work to find the remaining floor. If it exceeds the budget, name the other changes needed. Evaluate combinations and overlapping savings. Include small improvements that add up.
 
+**Look for worthwhile compromises in both modes.** Follow [coverage tradeoffs](references/tradeoffs.md) to identify costly combinations and repeated checks with little additional fault detection. Estimate what running fewer tests would save and what could slip through. Obtain explicit user agreement before reducing or deferring coverage unless the specific change is already authorized.
+
 **Audit mode** goes to the report here. **Optimize mode** continues with the best supported opportunity.
 
 ## 4. Implement and verify
@@ -80,5 +82,7 @@ Stop when the goal is verified, further scope needs a user decision, or no suppo
 ## 5. Report
 
 Lead with the primary clock, baseline, measured result or forecast, target and remaining gap. Give ranked changes with evidence links, cause, elapsed savings, runner minutes, confidence, risk, effort and status. Label measured, estimated and unknown values. Include local versus CI scope, tests retained or changed, failed experiments, exact reproduction commands and remaining decisions.
+
+Include a separate **Coverage tradeoffs** section when a material opportunity exists. Compare today's coverage with specific alternatives, quantify savings and downsides, and recommend one. Keep these forecasts separate from verified improvements at equivalent coverage.
 
 For ambitious goals give three scenarios when supported by evidence — low-risk work, structural changes and the best credible result at equivalent verification. Explain assumptions and uncertainty. Recommend one guard using existing timing history, such as a sustained increase beyond normal variation with a specific investigation step.

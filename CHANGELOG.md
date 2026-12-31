@@ -4,6 +4,8 @@ All notable changes to this marketplace are tracked here. Versions follow a date
 
 ## 2026.12.31
 
+- Added cost and risk comparisons for reducing or deferring low-value test coverage.
+
 - Added a test-suite check for fake sleeps that leave retry and polling clocks unchanged.
 
 - Added `test-suite` for guided Rails, RSpec and Minitest audits, performance improvements and coverage verification.
