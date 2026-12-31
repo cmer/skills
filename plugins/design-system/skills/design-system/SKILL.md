@@ -69,12 +69,12 @@ State a brief detection summary before continuing. Example:
 
 Default route: `/admin/design-system`.
 
-Use AskUserQuestion:
+Ask the user, with a structured question tool if one is available:
 
 - Question: "Where should the design system reference page live?"
 - Options: `Use /admin/design-system (recommended)`, `Use /design-system`, `Use /styleguide`
 
-If the user picks Other and provides a custom path, accept it if it starts with `/`.
+If the user gives a different path, accept it if it starts with `/`.
 
 Save the value as `routePath`.
 

@@ -2,6 +2,14 @@
 
 All notable changes to this marketplace are tracked here. Versions follow a date-based scheme: `YYYY.MM.DD`.
 
+## 2026.12.31
+
+- All plugins now support Codex and Antigravity as well as Claude Code. Each has a portable `plugin.json` next to `.claude-plugin/plugin.json`.
+- `github`: the `configure-repo` script moved into the skill folder, and the skill no longer depends on Claude Code variables. Codex also runs it only when asked.
+- `design-system`: questions no longer name a Claude Code tool.
+- `orchestrator-setup`: creates `AGENTS.md` instead of `CLAUDE.md` when a project has neither. An existing `CLAUDE.md` is still updated.
+- Added `scripts/check`, run in CI, to keep manifests in sync and skills portable.
+
 ## 2026.12.2
 
 - `orchestrator-setup`: hardened port allocation and discovery: `dev-port` no longer reserves `ORCHESTRATOR_DEFAULT_PORT` and matches Puma processes literally against the full checkout path (`cwd`), and `port reserve` exits 1 when a block would contain `ORCHESTRATOR_DEFAULT_PORT`.
