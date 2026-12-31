@@ -23,6 +23,7 @@ Then install any of the skills below:
 - [**Design System**](#design-system) — Scaffold a shadcn-backed React + Tailwind v4 design-system reference page and agent guardrails.
 - [**Orchestrator Setup**](#orchestrator-setup) — Configure Rails projects for agent orchestrators with isolated worktrees, databases, ports, and lifecycle hooks.
 - [**GitHub Repository Configuration**](#github-repository-configuration) — Apply standard merge, Dependabot, and Actions settings to a repository.
+- [**Test Suite**](#test-suite) — Audit and optimize Rails, RSpec and Minitest suites.
 
 ### Design System
 
@@ -56,6 +57,21 @@ Configures a GitHub repository for squash-only merging, automatic merged-branch 
 /plugin install github@cmer-skills
 /github:configure-repo
 ```
+
+### Test Suite
+
+`test-suite`
+
+Find slow tests, repeated setup, weak assertions and CI bottlenecks. Run the command without arguments for guided choices. Audit mode leaves project files unchanged. Optimize mode makes changes and verifies the results.
+
+```
+/plugin install test-suite@cmer-skills
+/test-suite:test-suite
+/test-suite:test-suite audit
+/test-suite:test-suite optimize 50%
+```
+
+The [skill directory](plugins/test-suite/skills/test-suite) also works as a standalone project skill. Copy it into `.claude/skills/` or `.agents/skills/`. The bundled analysis scripts use Ruby's standard library.
 
 ## License
 

@@ -1,0 +1,12 @@
+{
+  "name": "test-suite",
+  "description": "Audit and optimize Rails, RSpec and Minitest suites while preserving fault detection.",
+  "version": "1.0.0",
+  "license": "MIT",
+  "author": {
+    "name": "Carl Mercier",
+    "email": "foss@carlmercier.com"
+  },
+  "homepage": "https://github.com/cmer",
+  "skills": "./skills/"
+}

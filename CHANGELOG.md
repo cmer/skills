@@ -2,6 +2,10 @@
 
 All notable changes to this marketplace are tracked here. Versions follow a date-based scheme: `YYYY.MM.DD`.
 
+## 2026.12.31
+
+- Added `test-suite` for guided Rails, RSpec and Minitest audits, performance improvements and coverage verification.
+
 ## 2026.12.2
 
 - `orchestrator-setup`: hardened port allocation and discovery: `dev-port` no longer reserves `ORCHESTRATOR_DEFAULT_PORT` and matches Puma processes literally against the full checkout path (`cwd`), and `port reserve` exits 1 when a block would contain `ORCHESTRATOR_DEFAULT_PORT`.
