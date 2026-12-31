@@ -59,6 +59,8 @@ Map dependencies and measure the chain that determines completion. Use [CI analy
 
 Profile three views together. Rank slow cases and files, measure common costs across typical tests, and break work down by operation. Include frequency, total exclusive time, median and tail. Sample fast controls. Separate first use, contention and steady-state cost. Compare runtime IDs across jobs and inspect setup shared by distinct behaviors.
 
+**Check for busy waits even in passing tests.** For retries, rate limits, polling and deadlines, trace fake sleeps to the clock the loop actually reads. Follow [the clock and sleeper check](references/optimization.md#clock-and-sleeper-check) and inspect other callers of the same helper.
+
 For duplicates, reliability, low-value tests or proposed removals, apply [the test value review](references/value.md). Report how many cases were actually reviewed and which expensive tests deserve protection.
 
 **Ready when** the dominant cost has a measured explanation or a clearly labeled hypothesis with the smallest experiment that could disprove it.
