@@ -1,7 +1,6 @@
 ---
 name: orchestrator-setup
 description: Configure a Rails project for agent orchestrators (Conductor, Superset, super.engineering, Orca, Paseo, T3 Code) — first-time setup, adding or removing an orchestrator, or upgrading older bin/orchestrator scripts. Handles config files, workspace detection, database isolation, ports, .worktreeinclude, and documentation.
-user_invocable: true
 ---
 
 # Orchestrator Setup
@@ -52,6 +51,8 @@ Each adapter answers the same questions about its own orchestrator: is it active
 ## The check
 
 `scripts/orchestrator-check` records what a project's scripts do in every orchestrator context: setup hook, terminals, agent shells, main checkout, teardown. It runs in a throwaway repo with a real worktree. Stubs stand in for Rails, Bundler, npm and friends; the Rails stub evaluates the project's `config/database.yml`, so each row shows the actual database names. Real databases, ports and secrets are never touched.
+
+In the commands below, `<skill-dir>` is the absolute path of the folder containing this `SKILL.md`.
 
 ```sh
 ruby <skill-dir>/scripts/orchestrator-check record PROJECT_DIR --output /tmp/before.txt
@@ -205,7 +206,7 @@ end
 
 ## Phase 7 — Documentation
 
-Update `CLAUDE.md` and/or `AGENTS.md` (create a section in `CLAUDE.md` if neither exists):
+Update `AGENTS.md` and `CLAUDE.md`, whichever exist. If neither exists, create only `AGENTS.md`. Keep an existing `CLAUDE.md` up to date, because Claude Code ignores `AGENTS.md` when there is one, but skip it if it just imports or links to `AGENTS.md`. Document:
 
 1. Supported orchestrators and their detection variables.
 2. The database scheme and how databases are named.
@@ -230,5 +231,5 @@ Update `CLAUDE.md` and/or `AGENTS.md` (create a section in `CLAUDE.md` if neithe
 - [ ] `setup` / `teardown` call the managed steps and keep every project-specific step
 - [ ] `config/database.yml` kept, or made env-file isolated if it was fixed
 - [ ] `bin/dev` port offsets match `ORCHESTRATOR_PORT_LABELS`
-- [ ] `CLAUDE.md` / `AGENTS.md` updated
+- [ ] `AGENTS.md` and any existing `CLAUDE.md` updated
 - [ ] Syntax checks pass; the check prints `No unexpected changes.` (or, on a fresh setup, its rows were reviewed)
