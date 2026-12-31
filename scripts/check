@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Check that manifests agree and skills stay portable across agents."""
+
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+# Things only one agent understands. Skills describe the action instead.
+AGENT_SPECIFIC = re.compile(
+    r"CLAUDE_(?:PLUGIN|SKILL)_\w+|\$\{?PLUGIN_ROOT\b|\$ARGUMENTS|"
+    r"\b(?:AskUserQuestion|TodoWrite|WebFetch|WebSearch)\b|"
+    r"\b(?:Read|Write|Edit|Glob|Grep|Bash|Task|Agent|Skill) tool\b"
+)
+errors = []
+
+
+def expect(ok, message):
+    if not ok:
+        errors.append(message)
+
+
+def rel(path):
+    return path.relative_to(ROOT)
+
+
+def load(path):
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError) as error:
+        errors.append(f"{rel(path)}: {error}")
+        return {}
+
+
+def frontmatter(text):
+    match = re.match(r"---\n(.*?)\n---\n", text, re.S)
+    lines = match[1].splitlines() if match else []
+    return {k.strip(): v.strip() for k, _, v in (line.partition(":") for line in lines)}
+
+
+marketplace = load(ROOT / ".claude-plugin/marketplace.json")
+entries = {entry["name"]: entry for entry in marketplace.get("plugins", [])}
+plugins = sorted(path for path in (ROOT / "plugins").iterdir() if path.is_dir())
+expect(set(entries) == {p.name for p in plugins}, "marketplace.json and plugins/ list different plugins")
+
+for plugin in plugins:
+    manifest = load(plugin / "plugin.json")
+    claude = load(plugin / ".claude-plugin/plugin.json")
+    entry = entries.get(plugin.name, {})
+    expect(manifest == claude, f"{rel(plugin)}: plugin.json and .claude-plugin/plugin.json differ")
+    expect(manifest.get("name") == plugin.name, f"{rel(plugin)}: manifest name must match the folder")
+    expect(entry.get("source") == f"./plugins/{plugin.name}", f"{plugin.name}: wrong marketplace source")
+    expect(entry.get("description") == manifest.get("description"), f"{plugin.name}: marketplace description differs")
+
+    skills = sorted((plugin / "skills").glob("*/SKILL.md"))
+    expect(skills, f"{rel(plugin)}: no skills")
+    for skill in skills:
+        meta = frontmatter(skill.read_text())
+        expect(meta.get("name") == skill.parent.name, f"{rel(skill)}: name must match the folder")
+        expect(meta.get("description"), f"{rel(skill)}: description is missing")
+
+        # Codex keeps this setting in its own file.
+        openai = skill.parent / "agents/openai.yaml"
+        codex_manual = openai.is_file() and re.search(
+            r"^\s+allow_implicit_invocation:\s*false\s*$", openai.read_text(), re.M
+        )
+        expect(
+            (meta.get("disable-model-invocation") == "true") == bool(codex_manual),
+            f"{rel(skill)}: disable-model-invocation and agents/openai.yaml disagree",
+        )
+
+        for doc in sorted(skill.parent.rglob("*.md")):
+            for number, line in enumerate(doc.read_text().splitlines(), 1):
+                for match in AGENT_SPECIFIC.finditer(line):
+                    errors.append(f"{rel(doc)}:{number}: agent-specific: {match[0]}")
+
+if errors:
+    sys.exit("\n".join(errors))
+print(f"OK: {len(plugins)} plugins")

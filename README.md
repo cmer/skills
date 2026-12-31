@@ -1,21 +1,41 @@
 # Skills
 
-A public, open-source Claude Code plugin marketplace maintained by Carl Mercier.
+Public, open-source agent skills maintained by Carl Mercier. They work in Claude Code, Codex, Antigravity and other agents that read `SKILL.md`.
 
 Contact: [foss@carlmercier.com](mailto:foss@carlmercier.com)
 
 ## Installation
 
-This repo is a Claude Code plugin marketplace. Add it once:
+The plugins are `design-system`, `orchestrator-setup`, `github` and `test-suite`.
+
+### Claude Code
 
 ```
 /plugin marketplace add cmer/skills
+/plugin install <plugin>@cmer-skills
 ```
 
-Then install any of the skills below:
+### Codex
 
+```sh
+codex plugin marketplace add cmer/skills
+codex plugin add <plugin>@cmer-skills
 ```
-/plugin install <skill-name>@cmer-skills
+
+### Antigravity
+
+```sh
+# One plugin
+agy plugin install https://github.com/cmer/skills/tree/main/plugins/<plugin>
+
+# All of them
+agy plugin install https://github.com/cmer/skills
+```
+
+### Other agents
+
+```sh
+npx skills add cmer/skills
 ```
 
 ## Skills
@@ -29,11 +49,7 @@ Then install any of the skills below:
 
 `design-system`
 
-Scaffolds a shadcn-backed design system into a React + Tailwind v4 codebase: initializes or reuses shadcn, optionally applies a shadcn preset, installs a baseline set of official shadcn components, adds a live reference page at `/admin/design-system`, and writes managed instructions in `AGENTS.md`/`CLAUDE.md` so future agents use shadcn as the source of truth.
-
-```
-/plugin install design-system@cmer-skills
-```
+Scaffolds a shadcn-backed design system into a React + Tailwind v4 codebase: initializes or reuses shadcn, optionally applies a shadcn preset, installs a baseline set of official shadcn components, adds a live reference page at `/admin/design-system`, and writes managed instructions in `AGENTS.md` (and `CLAUDE.md`, if the project has one) so future agents use shadcn as the source of truth.
 
 ### Orchestrator Setup
 
@@ -43,20 +59,13 @@ Configures a Rails project for agent orchestrators including Conductor, Paseo, S
 
 Orchestrator support is one adapter file per tool, installed verbatim; project settings live in `bin/orchestrator/config`. Orchestrators can be added or removed at any time, and older hand-adapted scripts can be upgraded. A bundled check (`scripts/orchestrator-check`) simulates every orchestrator in a sandbox before and after each change, to prove the others still behave the same.
 
-```
-/plugin install orchestrator-setup@cmer-skills
-```
-
 ### GitHub Repository Configuration
 
 `github`
 
 Configures a GitHub repository for squash-only merging, automatic merged-branch deletion, Dependabot alerts and security updates, and read-only default GitHub Actions token permissions. It intentionally leaves branch protection and rulesets unchanged.
 
-```
-/plugin install github@cmer-skills
-/github:configure-repo
-```
+It only runs when you ask for it: `/github:configure-repo` in Claude Code, `/configure-repo` in Antigravity, or pick `configure-repo` from `/skills` in Codex. Add `--dry-run` to see the changes without applying them.
 
 ### Test Suite
 

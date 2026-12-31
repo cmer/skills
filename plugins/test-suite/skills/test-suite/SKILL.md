@@ -7,13 +7,12 @@ description: Diagnose slow Rails, Ruby, RSpec and Minitest suites or CI regressi
 
 ## Choose how to run
 
-In Claude Code, treat `/test-suite:test-suite` or the project command `/test-suite` as equivalent to `$test-suite`. Use `AskUserQuestion` for guided choices when available.
 
-When the user invokes `$test-suite` alone, open the guided choices below. Treat a bare skill chip or "Use $test-suite" the same way. Skip the menu for direct commands, a clear natural-language task, implicit skill selection, or a reply to an existing question. Use the surrounding request to preserve any stated constraints.
+When the user invokes `$test-suite` alone, open the guided choices below. Treat a bare plugin command, skill chip or "Use $test-suite" the same way. Skip the menu for direct commands, a clear natural-language task, implicit skill selection, or a reply to an existing question. Use the surrounding request to preserve any stated constraints.
 
 ### Guided choices
 
-Use the harness's native structured question tool. In Codex use `request_user_input_async` when available, or `request_user_input` in Plan mode. In another harness use its equivalent question tool. Ask these three questions together in one interaction. Put the recommended option first, mark it recommended using the tool's conventions, and allow a custom answer. Use short labels with the descriptions below. If structured questions are unavailable, present the same choices together in chat and accept “defaults”.
+Use the harness's native structured question tool. Ask these three questions together in one interaction. Put the recommended option first, mark it recommended using the tool's conventions, and allow a custom answer. Use short labels with the descriptions below. If structured questions are unavailable, present the same choices together in chat and accept “defaults”.
 
 1. **Mode** — What would you like to do?
    - **Audit** (recommended) — Find bottlenecks and weak tests, then report without changing the project.
